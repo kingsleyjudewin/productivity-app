@@ -1,5 +1,18 @@
 package com.dayzero.app.ui.tasks
 
+import com.dayzero.app.ui.theme.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +39,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dayzero.app.domain.HistoryFilter
 import com.dayzero.app.domain.HistoryFormatter
 import com.dayzero.app.ui.theme.Dz
-import com.dayzero.app.ui.theme.DzLabel
+import com.dayzero.app.ui.theme.DzBackHeader
+import com.dayzero.app.ui.theme.DzDivider
+import com.dayzero.app.ui.theme.DzNavClearance
+import com.dayzero.app.ui.theme.DzSection
+import com.dayzero.app.ui.theme.DzSpace
 import com.dayzero.app.ui.theme.DzPill
 import com.dayzero.app.ui.util.fmtDateTime
 import com.dayzero.app.ui.util.fmtTime
@@ -37,35 +54,35 @@ fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val entries by vm.entries.collectAsStateWithLifecycle()
     val grouped = entries.groupBy { it.dayKey }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Dz.Black) }
-            Text("History", style = MaterialTheme.typography.headlineMedium)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
+        DzBackHeader("History", onBack)
+        Spacer(Modifier.height(DzSpace.m))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.s)) {
             HistoryFilter.entries.forEach { f ->
                 DzPill(f.label, filter == f, { vm.filter.value = f }, Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(DzSpace.l))
         if (entries.isEmpty()) {
             Text("Nothing recorded.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn {
             grouped.forEach { (day, list) ->
-                item(key = "d-$day") { Spacer(Modifier.height(12.dp)); DzLabel(day) ; Spacer(Modifier.height(6.dp)) }
+                item(key = "d-$day") { DzSection(day) }
                 items(list, key = { it.id }) { e ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Row {
-                            Text(e.taskName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text(fmtTime(e.timestamp), style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
+                    Column(Modifier.fillMaxWidth().animateItem()) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = DzSpace.m)) {
+                            Row {
+                                Text(e.taskName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text(fmtTime(e.timestamp), style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
+                            }
+                            Text(HistoryFormatter.describe(e, ::fmtDateTime), style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
                         }
-                        Text(HistoryFormatter.describe(e, ::fmtDateTime), style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
+                        DzDivider()
                     }
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            item { DzNavClearance() }
         }
     }
 }

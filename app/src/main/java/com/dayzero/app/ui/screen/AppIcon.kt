@@ -1,5 +1,18 @@
 package com.dayzero.app.ui.screen
 
+import com.dayzero.app.ui.theme.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.content.Context
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -38,5 +51,5 @@ fun AppIcon(pkg: String, size: Dp = 40.dp) {
     val shape = RoundedCornerShape(10.dp)
     val b = bmp
     if (b != null) Image(b, contentDescription = null, modifier = Modifier.size(size).clip(shape))
-    else Box(Modifier.size(size).clip(shape).background(Dz.Surface))
+    else Box(Modifier.size(size).clip(shape).background(Dz.Fill))
 }

@@ -72,8 +72,8 @@ class AndroidInterventionNotifier @Inject constructor(
 
     override fun show(i: Intervention) {
         val n = NotificationCompat.Builder(ctx, Channels.INTERVENTION)
-            .setSmallIcon(R.drawable.ic_stat_dayzero)
-            .setContentTitle("${i.emoji}  ${i.headline}")
+            .setSmallIcon(R.drawable.ic_stat_dayzero).setColor(0xFF000000.toInt())
+            .setContentTitle(i.headline)
             .setContentText(i.detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(i.detail))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -99,7 +99,7 @@ class AndroidInterventionNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(ctx, Channels.MONITOR_STATUS)
-            .setSmallIcon(R.drawable.ic_stat_dayzero)
+            .setSmallIcon(R.drawable.ic_stat_dayzero).setColor(0xFF000000.toInt())
             .setContentTitle("DAYZERO — MONITORING PAUSED")
             .setContentText("Usage access is off, so screen time is not being tracked. Tap to turn it on.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Usage access is off, so screen time is not being tracked. Tap to turn it on."))

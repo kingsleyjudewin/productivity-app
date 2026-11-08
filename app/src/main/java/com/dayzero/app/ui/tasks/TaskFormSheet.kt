@@ -1,5 +1,18 @@
 package com.dayzero.app.ui.tasks
 
+import com.dayzero.app.ui.theme.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -11,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -43,7 +57,11 @@ import com.dayzero.app.domain.TaskDraft
 import com.dayzero.app.domain.TaskError
 import com.dayzero.app.ui.theme.Dz
 import com.dayzero.app.ui.theme.DzButton
-import com.dayzero.app.ui.theme.DzCorner
+import com.dayzero.app.ui.theme.DzRadius
+import com.dayzero.app.ui.theme.DzSpace
+import com.dayzero.app.ui.theme.DzSheet
+import com.dayzero.app.ui.theme.DzDialog
+import com.dayzero.app.ui.theme.DzField
 import com.dayzero.app.ui.theme.DzLabel
 import com.dayzero.app.ui.theme.DzPill
 import com.dayzero.app.ui.util.fmtDateTime
@@ -53,7 +71,6 @@ private val durations = listOf(15, 30, 45, 60, 90, 120)
 private const val MIN = 60_000L
 
 /** Add (task == null) or edit/reschedule (task != null). Only the title is required. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskFormSheet(
     task: TaskEntity?,
@@ -74,51 +91,48 @@ fun TaskFormSheet(
     var errors by remember { mutableStateOf<List<TaskError>>(emptyList()) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Dz.White,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
-                .padding(horizontal = 24.dp).padding(bottom = 16.dp),
-        ) {
+    DzSheet(onDismiss = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Text(if (task == null) "New task" else "Edit task", style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = title, onValueChange = { title = it }, label = { Text("Title") },
-                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            Spacer(Modifier.height(DzSpace.l))
+            DzField(
+                value = title, onValueChange = { title = it }, label = "Title",
                 isError = errors.any { it == TaskError.TITLE_EMPTY || it == TaskError.TITLE_TOO_LONG },
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DzSpace.l))
             DzLabel("Priority")
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(DzSpace.s))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.s)) {
                 Priority.entries.forEach { p ->
                     DzPill(p.label, priority == p, { priority = p }, Modifier.weight(1f))
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            DzLabel("Start")
-            Spacer(Modifier.height(8.dp))
-            TimeField(fmtDateTime(start)) {
-                pickDateTime(ctx, start) {
-                    start = it
-                    if (!deadlineTouched) deadline = it + duration * MIN
+            Spacer(Modifier.height(DzSpace.l))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.m)) {
+                Column(Modifier.weight(1f)) {
+                    DzLabel("Start")
+                    Spacer(Modifier.height(DzSpace.s))
+                    TimeField(fmtDateTime(start)) {
+                        pickDateTime(ctx, start) {
+                            start = it
+                            if (!deadlineTouched) deadline = it + duration * MIN
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    DzLabel("Deadline")
+                    Spacer(Modifier.height(DzSpace.s))
+                    TimeField(fmtDateTime(deadline)) {
+                        pickDateTime(ctx, deadline) { deadline = it; deadlineTouched = true }
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            DzLabel("Deadline")
-            Spacer(Modifier.height(8.dp))
-            TimeField(fmtDateTime(deadline)) {
-                pickDateTime(ctx, deadline) { deadline = it; deadlineTouched = true }
-            }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(DzSpace.l))
             DzLabel("Estimated duration")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(DzSpace.s))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 durations.forEach { d ->
                     DzPill(if (d < 60) "${d}m" else "${d / 60.0}h".replace(".0h", "h"), duration == d, {
@@ -128,48 +142,46 @@ fun TaskFormSheet(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            OutlinedTextField(
-                value = category, onValueChange = { category = it.take(30) }, label = { Text("Category (optional)") },
-                singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
+            Spacer(Modifier.height(DzSpace.l))
+            DzField(value = category, onValueChange = { category = it.take(30) }, label = "Category (optional)")
 
             errors.firstOrNull()?.let {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(DzSpace.m))
                 Text(it.message, style = MaterialTheme.typography.bodyMedium, color = Dz.Black)
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(DzSpace.xl))
             DzButton("Save", onClick = {
                 onSave(
                     TaskDraft(title, priority, start, deadline, duration, category.ifBlank { null }),
                 ) { errs -> if (errs.isEmpty()) onDismiss() else errors = errs }
             })
             if (onDelete != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(DzSpace.m))
                 DzButton("Delete task", onClick = { confirmDelete = true }, secondary = true)
             }
         }
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this task?") },
-            text = { Text("Its reminders are cancelled. History keeps a record that it existed.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete?.invoke(); onDismiss() }) { Text("Delete", color = Dz.Black) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = Dz.Muted) } },
-            containerColor = Dz.White,
-        )
+        DzDialog(
+            title = "Delete this task?",
+            onDismiss = { confirmDelete = false },
+            confirmLabel = "Delete",
+            onConfirm = { confirmDelete = false; onDelete?.invoke(); onDismiss() },
+        ) {
+            Text("Its reminders are cancelled. History keeps a record that it existed.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted)
+        }
     }
 }
 
 @Composable
 private fun TimeField(text: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(DzCorner).background(Dz.Surface).clickable(onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(DzRadius.row).background(Dz.Fill)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = DzSpace.m, vertical = DzSpace.m),
         verticalAlignment = Alignment.CenterVertically,
-    ) { Text(text, style = MaterialTheme.typography.bodyLarge) }
+    ) { Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 2) }
 }
 
 private fun pickDateTime(ctx: Context, initial: Long, onPicked: (Long) -> Unit) {

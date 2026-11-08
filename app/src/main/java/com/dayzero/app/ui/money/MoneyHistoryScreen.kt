@@ -1,5 +1,18 @@
 package com.dayzero.app.ui.money
 
+import com.dayzero.app.ui.theme.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +54,17 @@ import com.dayzero.app.domain.TransactionType
 import com.dayzero.app.domain.money.TxCategory
 import com.dayzero.app.domain.money.TxFilter
 import com.dayzero.app.ui.theme.Dz
+import com.dayzero.app.ui.theme.DzBackHeader
+import com.dayzero.app.ui.theme.DzDialog
+import com.dayzero.app.ui.theme.DzDivider
+import com.dayzero.app.ui.theme.DzField
+import com.dayzero.app.ui.theme.DzLabel
+import com.dayzero.app.ui.theme.DzNavClearance
+import com.dayzero.app.ui.theme.DzSpace
+import com.dayzero.app.ui.theme.DzTextAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.dayzero.app.ui.theme.DzPill
 import java.time.Instant
 import java.time.ZoneId
@@ -57,37 +79,50 @@ fun MoneyHistoryScreen(onBack: () -> Unit, vm: MoneyViewModel = hiltViewModel())
     val currency by vm.currency.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Dz.Black) }
-            Text("History", style = MaterialTheme.typography.headlineMedium)
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
+        DzBackHeader("History", onBack)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = DzSpace.m), horizontalArrangement = Arrangement.spacedBy(DzSpace.s)) {
             TxFilter.entries.forEach { f -> DzPill(f.label, f == filter, { vm.filter.value = f }) }
         }
-        if (list.isEmpty()) Text("No transactions here.", color = Dz.Muted, modifier = Modifier.padding(top = 24.dp))
+        if (list.isEmpty()) Text("No transactions here.", color = Dz.Muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = DzSpace.l))
         LazyColumn {
-            items(list, key = { it.id }) { t ->
-                Row(Modifier.fillMaxWidth().clickable { editing = t }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t.merchant ?: "Unknown", style = MaterialTheme.typography.titleMedium)
-                        val src = if (t.source == TransactionSource.AUTO) "auto" else "manual"
-                        Text(
-                            "${typeWord(t.type)} · $src · ${TxCategory.fromName(t.category)?.label ?: "Uncategorised"} · " +
-                                fmt.format(Instant.ofEpochMilli(t.timestamp).atZone(ZoneId.systemDefault())),
-                            style = MaterialTheme.typography.bodyMedium, color = Dz.Muted,
-                        )
-                    }
-                    val sign = when (t.type) { TransactionType.EXPENSE -> "−"; TransactionType.INCOME, TransactionType.REFUND -> "+"; else -> "" }
-                    Text(if (t.amountMinor > 0) sign + MoneyFormat.format(t.amountMinor, currency) else "?", style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            items(list, key = { it.id }) { t -> TransactionRow(t, currency, Modifier.animateItem()) { editing = t } }
+            item { DzNavClearance() }
         }
     }
     editing?.let { t ->
         TransactionDialog(t, currency, onDismiss = { editing = null },
             onSave = { d, done -> vm.save(t.id, d) { err -> done(err); if (err == null) editing = null } },
             onDelete = { vm.delete(t.id); editing = null })
+    }
+}
+
+/** Merchant + description on the left; amount + date on the right. Shared by the Money tab and full history. */
+@Composable
+internal fun TransactionRow(t: TransactionEntity, currency: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val sign = when (t.type) { TransactionType.EXPENSE -> "−"; TransactionType.INCOME, TransactionType.REFUND -> "+"; else -> "" }
+    val amount = if (t.amountMinor > 0) sign + MoneyFormat.format(t.amountMinor, currency) else "?"
+    val src = if (t.source == TransactionSource.AUTO) "auto" else "manual"
+    val cat = TxCategory.fromName(t.category)?.label ?: "Uncategorised"
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = DzSpace.m)
+                .semantics(mergeDescendants = true) { contentDescription = "${t.merchant ?: "Unknown"}, ${typeWord(t.type)} $amount, $cat" },
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(t.merchant ?: "Unknown", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text("${typeWord(t.type)} · $src · $cat", style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = DzSpace.m)) {
+                Text(amount, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    fmt.format(Instant.ofEpochMilli(t.timestamp).atZone(ZoneId.systemDefault())),
+                    style = MaterialTheme.typography.bodySmall, color = Dz.Muted,
+                )
+            }
+        }
+        DzDivider()
     }
 }
 
@@ -106,35 +141,40 @@ fun TransactionDialog(
     val minor = MoneyFormat.parseMinor(amount.ifBlank { "0" })
     val types = listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.REFUND, TransactionType.FAILED, TransactionType.UNKNOWN)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (t == null) "Add transaction" else "Edit transaction") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, singleLine = true, label = { Text("Amount") },
-                    prefix = { Text(MoneyFormat.symbol(currency)) }, isError = minor == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedTextField(merchant, { merchant = it.take(60) }, singleLine = true, label = { Text("Merchant / description") })
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    types.filter { t != null || it == TransactionType.EXPENSE || it == TransactionType.INCOME }
-                        .forEach { DzPill(typeWord(it), type == it, { type = it }) }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TxCategory.entries.forEach { DzPill(it.label, cat == it, { cat = if (cat == it) null else it }) }
-                }
-                if (t?.originalAmountMinor != null) Text("Detected: ${MoneyFormat.format(t.originalAmountMinor, currency)}", color = Dz.Muted, style = MaterialTheme.typography.bodyMedium)
-                error?.let { Text(it, color = Dz.Black) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = minor != null && minor > 0, onClick = {
-                onSave(TransactionDraft(minor!!, merchant, cat, ts, type)) { error = it }
-            }) { Text("Save") }
-        },
-        dismissButton = {
-            Row { onDelete?.let { TextButton(onClick = it) { Text("Delete") } }; TextButton(onClick = onDismiss) { Text("Cancel") } }
-        },
-    )
+    DzDialog(
+        title = if (t == null) "Add transaction" else "Edit transaction",
+        onDismiss = onDismiss,
+        confirmLabel = "Save",
+        confirmEnabled = minor != null && minor > 0,
+        onConfirm = { onSave(TransactionDraft(minor!!, merchant, cat, ts, type)) { error = it } },
+    ) {
+        DzField(
+            amount, { amount = it.filter { c -> c.isDigit() || c == '.' } }, "Amount",
+            prefix = MoneyFormat.symbol(currency), isError = minor == null, keyboardType = KeyboardType.Decimal,
+        )
+        Spacer(Modifier.height(DzSpace.m))
+        DzField(merchant, { merchant = it.take(60) }, "Merchant / description")
+        Spacer(Modifier.height(DzSpace.l))
+        DzLabel("Type")
+        Spacer(Modifier.height(DzSpace.s))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            types.filter { t != null || it == TransactionType.EXPENSE || it == TransactionType.INCOME }
+                .forEach { DzPill(typeWord(it), type == it, { type = it }) }
+        }
+        Spacer(Modifier.height(DzSpace.l))
+        DzLabel("Category")
+        Spacer(Modifier.height(DzSpace.s))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TxCategory.entries.forEach { DzPill(it.label, cat == it, { cat = if (cat == it) null else it }) }
+        }
+        if (t?.originalAmountMinor != null) {
+            Spacer(Modifier.height(DzSpace.m))
+            Text("Detected: ${MoneyFormat.format(t.originalAmountMinor, currency)}", color = Dz.Muted, style = MaterialTheme.typography.bodyMedium)
+        }
+        error?.let { Spacer(Modifier.height(DzSpace.m)); Text(it, color = Dz.Black, style = MaterialTheme.typography.bodyMedium) }
+        if (onDelete != null) {
+            Spacer(Modifier.height(DzSpace.m))
+            DzTextAction("Delete transaction", onDelete)
+        }
+    }
 }

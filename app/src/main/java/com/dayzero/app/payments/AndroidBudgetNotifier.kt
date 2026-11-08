@@ -35,7 +35,7 @@ class AndroidBudgetNotifier @Inject constructor(@ApplicationContext private val 
         nm.notify(
             ID,
             NotificationCompat.Builder(ctx, Channels.BUDGET)
-                .setSmallIcon(R.drawable.ic_stat_dayzero)
+                .setSmallIcon(R.drawable.ic_stat_dayzero).setColor(0xFF000000.toInt())
                 .setContentTitle(AlertText.TITLE)
                 .setContentText(AlertText.body(overMinor, currency))
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

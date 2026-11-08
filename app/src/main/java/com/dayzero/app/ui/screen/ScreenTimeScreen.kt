@@ -1,5 +1,19 @@
 package com.dayzero.app.ui.screen
 
+import com.dayzero.app.ui.theme.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +52,19 @@ import com.dayzero.app.domain.usage.UsageFormat
 import com.dayzero.app.monitor.MonitorService
 import com.dayzero.app.ui.theme.Dz
 import com.dayzero.app.ui.theme.DzButton
-import com.dayzero.app.ui.theme.DzCorner
+import com.dayzero.app.ui.theme.DzDivider
+import com.dayzero.app.ui.theme.DzGroup
 import com.dayzero.app.ui.theme.DzLabel
+import com.dayzero.app.ui.theme.DzListRow
+import com.dayzero.app.ui.theme.DzMetric
+import com.dayzero.app.ui.theme.DzNavClearance
+import com.dayzero.app.ui.theme.DzNotice
+import com.dayzero.app.ui.theme.DzProgressBar
+import com.dayzero.app.ui.theme.DzRadius
+import com.dayzero.app.ui.theme.DzScreenTitle
+import com.dayzero.app.ui.theme.DzSection
+import com.dayzero.app.ui.theme.DzSpace
+import com.dayzero.app.ui.theme.dzSwitchColors
 import com.dayzero.app.ui.theme.DzStat
 
 @Composable
@@ -57,56 +82,10 @@ fun ScreenTimeScreen(onManageApps: () -> Unit, onOpenPermissions: () -> Unit, vm
         onPauseOrDispose { }
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Spacer(Modifier.height(16.dp))
-            Text("SCREEN", style = MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(16.dp))
-            if (!perms.ready) {
-                Warning(
-                    if (!perms.usageAccess) "Usage access is off. Nothing is being measured."
-                    else "Notifications are off. Interventions can't reach you.",
-                    onClick = onOpenPermissions,
-                )
-                Spacer(Modifier.height(16.dp))
-            }
-            DzLabel("Screen time today")
-            Text(
-                UsageFormat.minutes(s.totalMs),
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp),
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DzStat(
-                    "Limit", if (s.limitMin > 0) UsageFormat.minutesOf(s.limitMin) else "None",
-                    Modifier.weight(1f).clip(DzCorner).clickable { editingTotal = true },
-                )
-                val rem = s.remainingMs
-                DzStat(
-                    "Left", when { rem == null -> "—"; rem > 0 -> UsageFormat.minutes(rem); else -> "0 min" },
-                    Modifier.weight(1f),
-                    sub = if (rem != null && rem <= 0) "Over limit" else null,
-                )
-                DzStat("Alerts", "${s.interventions}", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-            MonitoringRow(s.monitoringEnabled, perms.usageAccess, vm::setMonitoring)
-            Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DzLabel("Monitored apps · ${UsageFormat.minutes(s.monitoredMs)}", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-        if (s.loaded && s.rows.isEmpty()) {
-            item { Text("No apps selected.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted) }
-        }
-        items(s.rows, key = { it.pkg }) { row -> AppUsageRow(row) { editing = row } }
-        item {
-            Spacer(Modifier.height(4.dp))
-            DzButton(if (s.rows.isEmpty()) "Choose apps" else "Manage apps", onClick = onManageApps)
-            Spacer(Modifier.height(24.dp))
-        }
-    }
+    ScreenTimeContent(
+        s, perms, onManageApps, onOpenPermissions,
+        onEditTotal = { editingTotal = true }, onEditApp = { editing = it }, onMonitoring = vm::setMonitoring,
+    )
 
     editing?.let { row ->
         LimitSheet(
@@ -123,6 +102,65 @@ fun ScreenTimeScreen(onManageApps: () -> Unit, onOpenPermissions: () -> Unit, vm
     }
 }
 
+/** Stateless layout for the SCREEN tab. */
+@Composable
+fun ScreenTimeContent(
+    s: ScreenState, perms: PermissionStatus, onManageApps: () -> Unit, onOpenPermissions: () -> Unit,
+    onEditTotal: () -> Unit, onEditApp: (AppRow) -> Unit, onMonitoring: (Boolean) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
+        item(key = "hero") {
+            DzScreenTitle("SCREEN")
+            Spacer(Modifier.height(DzSpace.l))
+            if (!perms.ready) {
+                DzNotice(
+                    if (!perms.usageAccess) "Usage access is off. Nothing is being measured."
+                    else "Notifications are off. Interventions can't reach you.",
+                    "Set up", onOpenPermissions,
+                )
+                Spacer(Modifier.height(DzSpace.l))
+            }
+            DzLabel("Today's screen time")
+            Text(
+                UsageFormat.minutes(s.totalMs),
+                style = MaterialTheme.typography.displayMedium.copy(fontSize = 64.sp, lineHeight = 68.sp),
+                modifier = Modifier.padding(top = DzSpace.xs),
+            )
+            Spacer(Modifier.height(DzSpace.m))
+            if (s.limitMin > 0) {
+                DzProgressBar(s.totalMs / (s.limitMin * 60_000f), description = "Screen time against daily limit")
+                Spacer(Modifier.height(DzSpace.l))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.l)) {
+                Box(Modifier.weight(1f).clickable(role = Role.Button, onClick = { onEditTotal() })) {
+                    DzMetric(
+                        "Daily limit", if (s.limitMin > 0) UsageFormat.minutesOf(s.limitMin) else "None",
+                        valueSize = 26, sub = "Tap to edit",
+                    )
+                }
+                val rem = s.remainingMs
+                DzMetric(
+                    "Time remaining", when { rem == null -> "—"; rem > 0 -> UsageFormat.minutes(rem); else -> "0 min" },
+                    Modifier.weight(1f), valueSize = 26,
+                    sub = when { rem != null && rem <= 0 -> "Over limit"; s.interventions > 0 -> "${s.interventions} alerts today"; else -> null },
+                )
+            }
+            Spacer(Modifier.height(DzSpace.xl))
+            DzGroup { MonitoringRow(s.monitoringEnabled, perms.usageAccess, onMonitoring) }
+            DzSection("Monitored applications · ${UsageFormat.minutes(s.monitoredMs)}")
+        }
+        if (s.loaded && s.rows.isEmpty()) {
+            item(key = "none") { Text("No apps selected.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted) }
+        }
+        items(s.rows, key = { it.pkg }) { row -> AppUsageRow(row, Modifier.animateItem()) { onEditApp(row) } }
+        item(key = "manage") {
+            Spacer(Modifier.height(DzSpace.xl))
+            DzButton(if (s.rows.isEmpty()) "Choose apps" else "Manage apps", onClick = onManageApps)
+            DzNavClearance()
+        }
+    }
+}
+
 @Composable
 private fun MonitoringRow(enabled: Boolean, usageAccess: Boolean, onToggle: (Boolean) -> Unit) {
     // Status is only "active" when the service is genuinely running; never claim more than is true.
@@ -132,58 +170,37 @@ private fun MonitoringRow(enabled: Boolean, usageAccess: Boolean, onToggle: (Boo
         MonitorService.running -> "Active while the screen is on"
         else -> "Starting… open the app again if this stays"
     }
-    Row(
-        Modifier.fillMaxWidth().clip(DzCorner).background(Dz.Surface).padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Real-time monitoring", style = MaterialTheme.typography.titleMedium)
-            Text(status, style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
-        }
-        Switch(
-            checked = enabled, onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = Dz.Black, checkedThumbColor = Dz.White,
-                uncheckedTrackColor = Dz.White, uncheckedThumbColor = Dz.Muted, uncheckedBorderColor = Dz.Divider,
-            ),
-        )
-    }
+    DzListRow(
+        "Real-time monitoring", sub = status,
+        trailing = {
+            Switch(checked = enabled, onCheckedChange = onToggle, colors = dzSwitchColors())
+        },
+    )
 }
 
 @Composable
-private fun AppUsageRow(row: AppRow, onClick: () -> Unit) {
+private fun AppUsageRow(row: AppRow, modifier: Modifier, onClick: () -> Unit) {
     val over = row.remainingMs <= 0
-    Column(Modifier.fillMaxWidth().clip(DzCorner).background(Dz.Surface).clickable(onClick = onClick).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val frac = (row.usedMs.toFloat() / row.limitMs).coerceIn(0f, 1f)
+    Column(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)) {
+        Row(Modifier.padding(vertical = DzSpace.m), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(row.pkg)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(DzSpace.m))
             Column(Modifier.weight(1f)) {
                 Text(row.label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(
                     "${UsageFormat.short(row.usedMs)} of ${UsageFormat.minutesOf(row.limitMin)}",
                     style = MaterialTheme.typography.bodyMedium, color = Dz.Muted,
                 )
+                Spacer(Modifier.height(DzSpace.s))
+                DzProgressBar(frac, height = 3.dp, description = "${row.label} usage")
             }
             Text(
                 if (over) "Over by ${UsageFormat.short(-row.remainingMs)}" else "${UsageFormat.short(row.remainingMs)} left",
                 style = MaterialTheme.typography.labelSmall, color = if (over) Dz.Black else Dz.Muted,
+                modifier = Modifier.padding(start = DzSpace.m),
             )
         }
-        Spacer(Modifier.height(10.dp))
-        val frac = (row.usedMs.toFloat() / row.limitMs).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Dz.Divider)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(Dz.Black))
-        }
-    }
-}
-
-@Composable
-private fun Warning(text: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(DzCorner).background(Dz.Black).clickable(onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Dz.White)
-        Text("SET UP", style = MaterialTheme.typography.labelSmall, color = Dz.White, modifier = Modifier.padding(start = 12.dp))
+        DzDivider()
     }
 }

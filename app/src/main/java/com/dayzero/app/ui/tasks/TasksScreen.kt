@@ -1,5 +1,19 @@
 package com.dayzero.app.ui.tasks
 
+import com.dayzero.app.ui.theme.*
+import com.dayzero.app.domain.TaskStatus
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
@@ -42,8 +56,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dayzero.app.data.local.TaskEntity
 import com.dayzero.app.ui.theme.Dz
 import com.dayzero.app.ui.theme.DzButton
-import com.dayzero.app.ui.theme.DzCorner
-import com.dayzero.app.ui.theme.DzLabel
+import com.dayzero.app.ui.theme.DzMetric
+import com.dayzero.app.ui.theme.DzMotion
+import com.dayzero.app.ui.theme.DzNavClearance
+import com.dayzero.app.ui.theme.DzNotice
+import com.dayzero.app.ui.theme.DzProgressBar
+import com.dayzero.app.ui.theme.DzScreenTitle
+import com.dayzero.app.ui.theme.DzSection
+import com.dayzero.app.ui.theme.DzSpace
+import com.dayzero.app.ui.theme.DzTextAction
 
 @Composable
 fun TasksScreen(
@@ -65,40 +86,10 @@ fun TasksScreen(
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("TASKS", style = MaterialTheme.typography.headlineLarge)
-                    Text(s.dateLabel, style = MaterialTheme.typography.bodyMedium, color = Dz.Muted)
-                }
-                Text(
-                    "HISTORY", style = MaterialTheme.typography.labelSmall, color = Dz.Black,
-                    modifier = Modifier.clip(DzCorner).clickable(onClick = onOpenHistory).padding(12.dp),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Summary("Done", "${s.progress.done}", Modifier.weight(1f))
-                Summary("Left", "${s.progress.pending}", Modifier.weight(1f))
-                Summary("Complete", "${s.progress.percent}%", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-            DzButton("Add task", onClick = { adding = true })
-            PermissionBanner()
-        }
-        if (s.loaded && s.board.isEmpty) {
-            item { Text("No tasks yet.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted, modifier = Modifier.padding(top = 8.dp)) }
-        }
-        section("Now", s.board.now, s.nowMs, vm) { editing = it }
-        section("Upcoming", s.board.upcoming, s.nowMs, vm) { editing = it }
-        section("Completed", s.board.completed, s.nowMs, vm) { editing = it }
-        item { Spacer(Modifier.height(24.dp)) }
-    }
+    TasksContent(
+        s, onAdd = { adding = true }, onOpenHistory = onOpenHistory,
+        onStatus = vm::setStatus, onEdit = { editing = it },
+    )
 
     if (adding) {
         TaskFormSheet(
@@ -114,24 +105,55 @@ fun TasksScreen(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
-    title: String, tasks: List<TaskEntity>, now: Long, vm: TasksViewModel, onClick: (TaskEntity) -> Unit,
+/** Stateless layout for the TASKS tab. */
+@Composable
+fun TasksContent(
+    s: TasksState, onAdd: () -> Unit, onOpenHistory: () -> Unit,
+    onStatus: (TaskEntity, TaskStatus) -> Unit, onEdit: (TaskEntity) -> Unit,
 ) {
-    if (tasks.isEmpty()) return
-    item(key = "h-$title") {
-        Spacer(Modifier.height(10.dp))
-        DzLabel("$title · ${tasks.size}")
-    }
-    items(tasks, key = { it.id }) { t ->
-        TaskItem(t, now, onStatus = { vm.setStatus(t, it) }, onClick = { onClick(t) })
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = DzSpace.screen),
+        verticalArrangement = Arrangement.spacedBy(DzSpace.m),
+    ) {
+        item(key = "header") {
+            DzScreenTitle("TASKS", subtitle = s.dateLabel) {
+                DzTextAction("History", onOpenHistory)
+            }
+            Spacer(Modifier.height(DzSpace.l))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.l)) {
+                DzMetric("Done", "${s.progress.done}", Modifier.weight(1f))
+                DzMetric("Left", "${s.progress.pending}", Modifier.weight(1f))
+                DzMetric("Complete", "${s.progress.percent}%", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(DzSpace.l))
+            DzProgressBar(s.progress.percent / 100f, description = "Tasks complete")
+            Spacer(Modifier.height(DzSpace.xl))
+            DzButton("Add task", onClick = { onAdd() })
+            PermissionBanner()
+        }
+        if (s.loaded && s.board.isEmpty) {
+            item(key = "empty") { Text("No tasks yet.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted, modifier = Modifier.padding(top = DzSpace.s)) }
+        }
+        section("Now", s.board.now, s.nowMs, onStatus, onEdit)
+        section("Upcoming", s.board.upcoming, s.nowMs, onStatus, onEdit)
+        section("Completed", s.board.completed, s.nowMs, onStatus, onEdit)
+        item(key = "clearance") { DzNavClearance() }
     }
 }
 
-@Composable
-private fun Summary(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(DzCorner).background(Dz.Surface).padding(vertical = 12.dp, horizontal = 14.dp)) {
-        DzLabel(label)
-        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp))
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    title: String, tasks: List<TaskEntity>, now: Long, onStatus: (TaskEntity, TaskStatus) -> Unit, onClick: (TaskEntity) -> Unit,
+) {
+    if (tasks.isEmpty()) return
+    item(key = "h-$title") {
+        DzSection("$title · ${tasks.size}", Modifier.animateItem())
+    }
+    // Rows slide to their new place (spring, no bounce) when a task changes status and moves sections.
+    items(tasks, key = { it.id }) { t ->
+        TaskItem(
+            t, now, onStatus = { onStatus(t, it) }, onClick = { onClick(t) },
+            modifier = Modifier.animateItem(fadeInSpec = DzMotion.fade(), placementSpec = DzMotion.move(), fadeOutSpec = DzMotion.fade()),
+        )
     }
 }
 
@@ -167,16 +189,7 @@ private fun PermissionBanner() {
 
 @Composable
 private fun Banner(text: String, action: String, onClick: () -> Unit) {
-    Row(
-        Modifier.padding(top = 12.dp).fillMaxWidth().clip(DzCorner).background(Dz.Surface).padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            action.uppercase(), style = MaterialTheme.typography.labelSmall, color = Dz.Black,
-            modifier = Modifier.clip(DzCorner).clickable(onClick = onClick).padding(12.dp),
-        )
-    }
+    DzNotice(text, action, onClick, Modifier.padding(top = DzSpace.m))
 }
 
 private fun openNotificationSettings(ctx: Context) {

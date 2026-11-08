@@ -1,8 +1,13 @@
 <resources>
+    <!-- Platform date/time pickers inherit this: black accents, white surfaces, no teal/purple. -->
     <style name="Theme.DayZero" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#FF000000</item>
+        <item name="android:colorPrimary">#FF000000</item>
+        <item name="android:colorControlActivated">#FF000000</item>
+        <item name="android:textColorPrimary">#FF000000</item>
     </style>
 </resources>

@@ -144,6 +144,7 @@ class AndroidTaskNotifier @Inject constructor(
 
     private fun NotificationCompat.Builder.base(task: TaskEntity, title: String, openApp: PendingIntent) = this
         .setSmallIcon(R.drawable.ic_stat_dayzero)
+        .setColor(0xFF000000.toInt())
         .setContentTitle(title)
         .setContentText(task.name)
         .setContentIntent(openApp)

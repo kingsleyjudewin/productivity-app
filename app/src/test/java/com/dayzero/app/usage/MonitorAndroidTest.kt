@@ -46,7 +46,7 @@ class MonitorAndroidTest {
     @Test fun intervention_hasMotivationalTitle_detail_andTheThreeRequiredActions() {
         notifier.show(iv())
         val n = posted().single()
-        assertEquals("🚫  STOP SCROLLING.", n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("STOP SCROLLING.", n.extras.getString(Notification.EXTRA_TITLE))
         assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Instagram"))
         assertEquals(listOf("REMIND IN 5 MIN", "DISMISS", "I'M FINISHED"), n.actions.map { it.title.toString() })
         assertEquals(Channels.INTERVENTION, n.channelId)
