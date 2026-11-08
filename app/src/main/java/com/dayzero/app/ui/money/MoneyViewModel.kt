@@ -50,10 +50,20 @@ class MoneyViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MoneyState())
 
     val filter = MutableStateFlow(TxFilter.TODAY)
+    private val limit = MutableStateFlow(PAGE)
+
+    /** Changing the filter starts again from the first page. */
+    fun select(f: TxFilter) { limit.value = PAGE; filter.value = f }
+    /** Called when the list scrolls near its end; only grows while the last page came back full. */
+    fun loadMore() { if (history.value.size >= limit.value) limit.value += PAGE }
 
     val history: StateFlow<List<TransactionEntity>> = combine(settingsRepo.settings, filter) { s, f ->
-        f.range(DayKeys.keyFor(System.currentTimeMillis(), s.resetMinuteOfDay))
-    }.flatMapLatest { (from, to) -> txRepo.observeBetween(from, to) }
+        f to f.range(DayKeys.keyFor(System.currentTimeMillis(), s.resetMinuteOfDay))
+    }.flatMapLatest { (f, range) ->
+        limit.flatMapLatest { n ->
+            if (f == TxFilter.ALL) txRepo.observeAllPage(n) else txRepo.observePage(range.first, range.second, n)
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val currency: StateFlow<String> = MutableStateFlow("INR").also { out ->
@@ -73,4 +83,6 @@ class MoneyViewModel @Inject constructor(
     }
     fun delete(id: Long) = viewModelScope.launch { txRepo.delete(id) }
     fun setCategory(id: Long, c: TxCategory) = viewModelScope.launch { txRepo.setCategory(id, c) }
+
+    companion object { const val PAGE = 100 }
 }

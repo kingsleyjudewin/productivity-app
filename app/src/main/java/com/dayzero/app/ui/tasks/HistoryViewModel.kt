@@ -26,11 +26,17 @@ class HistoryViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
     val filter = MutableStateFlow(HistoryFilter.TODAY)
+    private val limit = MutableStateFlow(PAGE)
+
+    fun select(f: HistoryFilter) { limit.value = PAGE; filter.value = f }
+    fun loadMore() { if (entries.value.size >= limit.value) limit.value += PAGE }
 
     val entries: StateFlow<List<TaskHistoryEntity>> =
         combine(filter, settingsRepo.settings) { f, s -> f to DayKeys.keyFor(clock.now(), s.resetMinuteOfDay) }
             .flatMapLatest { (f, key) ->
                 val (from, to) = f.range(key)
-                dao.observeBetween(from, to)
+                limit.flatMapLatest { n -> if (f == HistoryFilter.ALL) dao.observeAllPage(n) else dao.observePage(from, to, n) }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    companion object { const val PAGE = 100 }
 }

@@ -60,12 +60,13 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in HANDLED) return
         val app = context.applicationContext
-        ReminderWork.schedulePeriodic(app)
-        com.dayzero.app.monitor.UsageWork.schedulePeriodic(app)
-        ReminderWork.syncNow(app)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // WorkManager initialises on demand; keep that (and the re-arm) off the main thread.
+                ReminderWork.schedulePeriodic(app)
+                com.dayzero.app.monitor.UsageWork.schedulePeriodic(app)
+                ReminderWork.syncNow(app)
                 dagger.hilt.android.EntryPointAccessors
                     .fromApplication(app, com.dayzero.app.monitor.MonitorEntryPoint::class.java)
                     .recovery().recover()

@@ -28,13 +28,24 @@ class ManifestAuditTest {
     }
     @Test fun noAccessibilityService_noInternetCapableComponents() {
         assertTrue(names("service").none { it.a("permission").contains("ACCESSIBILITY") })
-        assertTrue(names("provider").isEmpty())
+        // The only provider is the library's startup provider, declared solely to remove WorkManager's auto-initializer
+        // (it is initialised on demand instead). It must stay private; any other provider fails this test.
+        val providers = names("provider")
+        assertEquals(listOf("androidx.startup.InitializationProvider"), providers.map { it.a("name") })
+        assertEquals("false", providers.single().a("exported"))
+    }
+    @Test fun profileInstallReceiverIsStrippedFromTheMergedManifest() {
+        assertTrue(names("receiver").any {
+            it.a("name") == "androidx.profileinstaller.ProfileInstallReceiver" &&
+                it.getAttributeNS("http://schemas.android.com/tools", "node") == "remove"
+        })
     }
     @Test fun systemBackupIsDisabled_userBackupIsLocalOnly() {
         assertEquals("false", names("application").single().a("allowBackup"))
     }
     @Test fun everyReceiverIsPrivate() {
-        names("receiver").forEach { assertEquals("${it.a("name")} must not be exported", "false", it.a("exported")) }
+        // Entries marked tools:node="remove" strip a library receiver from the merged manifest; they are not components.
+        names("receiver").filter { it.getAttributeNS("http://schemas.android.com/tools", "node") != "remove" }.forEach { assertEquals("${it.a("name")} must not be exported", "false", it.a("exported")) }
     }
     @Test fun onlyTheLauncherActivityAndNotificationListenerAreExported() {
         val activities = names("activity")

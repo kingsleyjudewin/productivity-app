@@ -1,0 +1,6 @@
+task status update (setStatus, 1 row + history)      median    0.158 ms   p95    0.351 ms   max    0.573 ms
+payment ingest (parse+dedupe+insert+budget check)    median    0.916 ms   p95    1.281 ms   max    2.023 ms
+BudgetStatus.of (pure)                               median    0.000 ms   p95    0.000 ms   max    0.014 ms
+screen-time refresh: first of the day                   8.672 ms   (1440 events, cold aggregator, includes 3 DB rows)
+screen-time refresh: incremental, nothing new        median    0.176 ms   p95    0.259 ms   max    0.609 ms
+screen-time refresh: incremental, +2 events          median    0.208 ms   p95    0.406 ms   max    0.569 ms

@@ -60,7 +60,7 @@ fun MoneyScreen(onHistory: () -> Unit, onSetup: () -> Unit, vm: MoneyViewModel =
     MoneyContent(
         st, today, currency,
         onAdd = { addDialog = true }, onBudget = { budgetDialog = true }, onHistory = onHistory, onSetup = onSetup,
-        onEdit = { editing = it },
+        onEdit = { editing = it }, onLoadMore = vm::loadMore,
     )
 
     if (budgetDialog) BudgetDialog(c, st.status.limitMinor, onDismiss = { budgetDialog = false }) { minor, tomorrow ->
@@ -79,10 +79,13 @@ fun MoneyScreen(onHistory: () -> Unit, onSetup: () -> Unit, vm: MoneyViewModel =
 fun MoneyContent(
     st: MoneyState, today: List<TransactionEntity>, currency: String,
     onAdd: () -> Unit, onBudget: () -> Unit, onHistory: () -> Unit, onSetup: () -> Unit, onEdit: (TransactionEntity) -> Unit,
+    onLoadMore: () -> Unit = {},
 ) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.dayzero.app.ui.util.LoadMoreEffect(listState, onLoadMore = onLoadMore)
     val b = st.status
     val c = st.currency
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen), state = listState) {
         item(key = "hero") {
             DzScreenTitle("MONEY")
             Spacer(Modifier.height(DzSpace.l))

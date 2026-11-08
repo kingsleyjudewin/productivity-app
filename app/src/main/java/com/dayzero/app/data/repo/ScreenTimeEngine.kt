@@ -65,7 +65,11 @@ class ScreenTimeEngine @Inject constructor(
     private var aggEnd = 0L
     private var processingStart = 0L
 
-    suspend fun refresh(): RefreshResult = mutex.withLock { doRefresh() }
+    /**
+     * Runs on Dispatchers.Default whatever the caller's dispatcher: UsageStatsManager.queryEvents is a blocking binder
+     * call and aggregation is CPU work, and the UI (Home resume) used to call this from the main thread.
+     */
+    suspend fun refresh(): RefreshResult = mutex.withLock { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { doRefresh() } }
 
     private suspend fun doRefresh(): RefreshResult {
         val s = settingsRepo.current()
@@ -106,7 +110,8 @@ class ScreenTimeEngine @Inject constructor(
             for (lim in limits) {
                 val used = snap.perApp[lim.packageName] ?: 0L
                 val limitMs = lim.limitMinutes * MIN
-                val row = usageDao.get(lim.packageName, key) ?: AppUsageEntity(packageName = lim.packageName, dayKey = key)
+                val existing = usageDao.get(lim.packageName, key)
+                val row = existing ?: AppUsageEntity(packageName = lim.packageName, dayKey = key)
                 val foreground = lim.packageName in snap.foreground
                 if (foreground) fgMonitored += lim.packageName
                 val recentlyActive = snap.lastActive[lim.packageName]?.let { now - it <= InterventionPolicy.RECENT_MS } ?: false
@@ -120,13 +125,16 @@ class ScreenTimeEngine @Inject constructor(
                         isTotal = false,
                     )
                 }
-                usageDao.upsert(next)
+                // Unchanged rows are not rewritten: every REPLACE invalidates the Room flows behind Home/Screen
+                // and costs a disk write, and while the screen is on this runs every ~20 s.
+                if (existing == null || next != row) usageDao.upsert(next)
                 if (foreground && used < limitMs) { delay = minOf(delay, (limitMs - used + 500).coerceAtLeast(MIN_DELAY_MS)); considerWake(now + (limitMs - used) + 1_000) }
                 next.snoozeUntil?.takeIf { it > now }?.let { considerWake(it); delay = minOf(delay, (it - now + 500).coerceAtLeast(MIN_DELAY_MS)) }
             }
 
             // Whole-device screen time + optional overall limit.
-            val totalRow = usageDao.get(AppUsageEntity.TOTAL, key) ?: AppUsageEntity(packageName = AppUsageEntity.TOTAL, dayKey = key)
+            val totalExisting = usageDao.get(AppUsageEntity.TOTAL, key)
+            val totalRow = totalExisting ?: AppUsageEntity(packageName = AppUsageEntity.TOTAL, dayKey = key)
             val totalLimitMs = s.dailyScreenLimitMinutes * MIN
             var totalNext = totalRow.copy(usageMs = snap.screenOnMs)
             if (InterventionPolicy.shouldFire(snap.screenOnMs, totalLimitMs, totalRow.state(), snap.screenOn, now, cooldownMs)) {
@@ -138,7 +146,7 @@ class ScreenTimeEngine @Inject constructor(
                     isTotal = true,
                 )
             }
-            usageDao.upsert(totalNext)
+            if (totalExisting == null || totalNext != totalRow) usageDao.upsert(totalNext)
             if (snap.screenOn && totalLimitMs > 0 && snap.screenOnMs < totalLimitMs) {
                 delay = minOf(delay, (totalLimitMs - snap.screenOnMs + 500).coerceAtLeast(MIN_DELAY_MS))
                 considerWake(now + (totalLimitMs - snap.screenOnMs) + 1_000)

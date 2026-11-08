@@ -1,0 +1,3 @@
+TasksContent, 100 tasks (visible subset composed by LazyColumn)
+first composition + layout           656.2 ms
+recompose on tick   median     3.35 ms   p95     4.42 ms   max     5.16 ms

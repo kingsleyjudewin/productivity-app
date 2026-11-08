@@ -53,7 +53,7 @@ class TasksViewModel @Inject constructor(
         .flatMapLatest { (reset, key) ->
             val start = DayKeys.startMillis(key, reset)
             val end = DayKeys.endMillis(key, reset)
-            combine(repo.observeAll(), repo.observeForDay(start, end), ticker) { all, today, now ->
+            combine(repo.observeBoard(start, end), repo.observeForDay(start, end), ticker) { all, today, now ->
                 TasksState(
                     dateLabel = LocalDate.parse(key).format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
                     nowMs = now,

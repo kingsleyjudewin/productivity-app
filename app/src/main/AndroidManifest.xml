@@ -29,6 +29,22 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DayZero">
 
+        <!-- WorkManager initialises on demand (DayZeroApp is its Configuration.Provider), not at process start. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+        <!-- Only used for adb-triggered profile installs; the on-launch installer (ProfileInstallerInitializer) is enough,
+             and removing it keeps the exported-component surface unchanged. -->
+        <receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -37,11 +37,21 @@ android {
     }
 }
 
+// ./gradlew -PcomposeReports :app:compileReleaseKotlin writes stability/skippability reports to app/build/compose_reports.
+composeCompiler {
+    if (providers.gradleProperty("composeReports").isPresent) {
+        reportsDestination = layout.buildDirectory.dir("compose_reports")
+        metricsDestination = layout.buildDirectory.dir("compose_reports")
+    }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
+    // Installs the baseline profile (src/main/baseline-prof.txt) on first launch of a sideloaded / non-Play install.
+    implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)

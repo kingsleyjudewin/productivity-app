@@ -1,0 +1,6 @@
+# Hand-authored baseline profile (NOT generated from a measured run: no device was available).
+# It marks every DAYZERO method as hot/startup so ART pre-compiles the app's own code at install time instead of
+# interpreting it on first launch. Library code (Compose, Room, WorkManager, Hilt) ships its own profiles inside the
+# AARs and is merged by AGP. Regenerate with a Macrobenchmark BaselineProfileRule on a device when one is available.
+HSPLcom/dayzero/app/**;->**(**)**
+Lcom/dayzero/app/**;

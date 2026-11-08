@@ -1,0 +1,47 @@
+rows: transactions=60000 tasks=20000 task_history=100000 app_usage=6400 budgets=14
+
+PLAN tx spentFor
+    SEARCH TABLE transactions USING INDEX index_transactions_dayKey (dayKey=?)
+PLAN tx observeUnknownCount
+    SCAN TABLE transactions
+PLAN tx findByAmountBetween
+    SCAN TABLE transactions
+    USE TEMP B-TREE FOR ORDER BY
+PLAN tx observeBetween(30d)
+    SEARCH TABLE transactions USING INDEX index_transactions_dayKey (dayKey>? AND dayKey<?)
+    USE TEMP B-TREE FOR ORDER BY
+PLAN tasks observeForDay
+    SCAN TABLE tasks USING INDEX index_tasks_deadline
+PLAN tasks observeAll
+    SCAN TABLE tasks USING INDEX index_tasks_deadline
+PLAN history observeAll
+    SCAN TABLE task_history
+    USE TEMP B-TREE FOR ORDER BY
+PLAN history observeBetween(30d)
+    SEARCH TABLE task_history USING INDEX index_task_history_dayKey (dayKey>? AND dayKey<?)
+    USE TEMP B-TREE FOR ORDER BY
+PLAN usage observeForDay
+    SEARCH TABLE app_usage USING INDEX index_app_usage_dayKey (dayKey=?)
+    USE TEMP B-TREE FOR ORDER BY
+PLAN usage totalScreen
+    SEARCH TABLE app_usage USING INDEX index_app_usage_packageName_dayKey (packageName=? AND dayKey=?)
+PLAN budget limitFor
+    SEARCH TABLE budgets USING INDEX sqlite_autoindex_budgets_1 (dayKey<?)
+
+BENCH tx spentFor(today)                             median    0.519 ms   p95    0.745 ms   max    1.099 ms
+BENCH tx observeSpent(today).first                   median    2.154 ms   p95    3.011 ms   max    3.831 ms
+BENCH tx observeCount(today).first                   median    2.043 ms   p95    3.672 ms   max    5.071 ms
+BENCH tx observeUnknownCount.first                   median    4.514 ms   p95    5.829 ms   max    6.692 ms
+BENCH tx observeForDay(today).first                  median    1.871 ms   p95    3.398 ms   max    5.766 ms
+BENCH tx observeBetween(30d).first (limit 1000)      median    7.051 ms   p95    8.257 ms   max   11.004 ms
+BENCH tx findByAmountBetween(1 day window)           median    2.514 ms   p95    2.888 ms   max    3.157 ms
+BENCH tasks observeForDay(today).first               median    5.503 ms   p95    7.217 ms   max    8.559 ms
+BENCH tasks observeAll.first (20k rows)              median   45.768 ms   p95   48.234 ms   max   48.234 ms
+BENCH tasks getActive                                median    0.935 ms   p95    1.430 ms   max    1.836 ms
+BENCH history observeAll.first (limit 1000)          median   10.898 ms   p95   11.723 ms   max   13.400 ms
+BENCH history observeBetween(30d).first              median    9.299 ms   p95    9.934 ms   max   11.070 ms
+BENCH usage observeForDay(today).first               median    0.761 ms   p95    1.224 ms   max    3.446 ms
+BENCH usage observeTotalScreenMs.first               median    0.596 ms   p95    0.767 ms   max    0.929 ms
+BENCH budget limitFor(today)                         median    0.066 ms   p95    0.182 ms   max    0.228 ms
+BENCH tx insert (single, autocommit)                 median    0.146 ms   p95    0.200 ms   max    0.443 ms
+BENCH task update (single)                           median    0.127 ms   p95    0.252 ms   max    0.344 ms

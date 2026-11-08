@@ -1,0 +1,2 @@
+PaymentTextAnalyzer.analyze (6 mixed texts)  median    150.0 us/6 texts   p95    158.7 us/6 texts   max    165.1 us/6 texts
+PaymentIngestor.fingerprint (SHA-256 hex)    median      2.4 us/op   p95      2.9 us/op   max      2.9 us/op

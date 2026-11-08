@@ -39,6 +39,7 @@ class TaskRepository @Inject constructor(
 ) {
     fun observeForDay(start: Long, end: Long): Flow<List<TaskEntity>> = dao.observeForDay(start, end)
     fun observeAll(): Flow<List<TaskEntity>> = dao.observeAll()
+    fun observeBoard(from: Long, to: Long): Flow<List<TaskEntity>> = dao.observeBoard(from, to)
     suspend fun get(id: Long): TaskEntity? = dao.get(id)
 
     suspend fun create(d: TaskDraft): TaskResult {

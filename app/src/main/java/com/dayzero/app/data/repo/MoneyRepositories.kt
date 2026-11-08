@@ -123,6 +123,8 @@ class TransactionRepository @Inject constructor(
     fun observeUnknownCount(): Flow<Int> = dao.observeUnknownCount()
     fun observeForDay(dayKey: String): Flow<List<TransactionEntity>> = dao.observeForDay(dayKey)
     fun observeBetween(from: String, to: String): Flow<List<TransactionEntity>> = dao.observeBetween(from, to)
+    fun observePage(from: String, to: String, limit: Int): Flow<List<TransactionEntity>> = dao.observePage(from, to, limit)
+    fun observeAllPage(limit: Int): Flow<List<TransactionEntity>> = dao.observeAllPage(limit)
     suspend fun get(id: Long) = dao.get(id)
 
     private suspend fun dayKeyOf(ts: Long) = DayKeys.keyFor(ts, settingsRepo.current().resetMinuteOfDay)
@@ -270,11 +272,18 @@ class PaymentIngestor @Inject constructor(
 
     companion object {
         const val RETENTION_MS = 14L * 24 * 60 * 60 * 1000
+        private val HEX = "0123456789abcdef".toCharArray()
         fun fingerprint(n: PaymentNotification): String {
             val d = MessageDigest.getInstance("SHA-256")
             d.update("${n.pkg}|${n.sbnKey}|${n.postTime}|".toByteArray())
             d.update(n.combined().toByteArray())
-            return d.digest().joinToString("") { "%02x".format(it) }
+            val bytes = d.digest()
+            val hex = CharArray(bytes.size * 2)
+            for (i in bytes.indices) {
+                val v = bytes[i].toInt() and 0xff
+                hex[2 * i] = HEX[v ushr 4]; hex[2 * i + 1] = HEX[v and 0x0f]
+            }
+            return String(hex) // byte-for-byte what "%02x" produced; stored fingerprints stay comparable
         }
     }
 }

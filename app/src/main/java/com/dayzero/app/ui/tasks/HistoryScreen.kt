@@ -52,21 +52,23 @@ import com.dayzero.app.ui.util.fmtTime
 fun HistoryScreen(onBack: () -> Unit, vm: HistoryViewModel = hiltViewModel()) {
     val filter by vm.filter.collectAsStateWithLifecycle()
     val entries by vm.entries.collectAsStateWithLifecycle()
-    val grouped = entries.groupBy { it.dayKey }
+    val grouped = androidx.compose.runtime.remember(entries) { entries.groupBy { it.dayKey } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    com.dayzero.app.ui.util.LoadMoreEffect(listState, onLoadMore = vm::loadMore)
 
     Column(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
         DzBackHeader("History", onBack)
         Spacer(Modifier.height(DzSpace.m))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DzSpace.s)) {
             HistoryFilter.entries.forEach { f ->
-                DzPill(f.label, filter == f, { vm.filter.value = f }, Modifier.weight(1f))
+                DzPill(f.label, filter == f, { vm.select(f) }, Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(DzSpace.l))
         if (entries.isEmpty()) {
             Text("Nothing recorded.", style = MaterialTheme.typography.bodyLarge, color = Dz.Muted)
         }
-        LazyColumn {
+        LazyColumn(state = listState) {
             grouped.forEach { (day, list) ->
                 item(key = "d-$day") { DzSection(day) }
                 items(list, key = { it.id }) { e ->

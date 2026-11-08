@@ -82,10 +82,12 @@ fun MoneyHistoryScreen(onBack: () -> Unit, vm: MoneyViewModel = hiltViewModel())
     Column(Modifier.fillMaxSize().padding(horizontal = DzSpace.screen)) {
         DzBackHeader("History", onBack)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = DzSpace.m), horizontalArrangement = Arrangement.spacedBy(DzSpace.s)) {
-            TxFilter.entries.forEach { f -> DzPill(f.label, f == filter, { vm.filter.value = f }) }
+            TxFilter.entries.forEach { f -> DzPill(f.label, f == filter, { vm.select(f) }) }
         }
         if (list.isEmpty()) Text("No transactions here.", color = Dz.Muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = DzSpace.l))
-        LazyColumn {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        com.dayzero.app.ui.util.LoadMoreEffect(listState, onLoadMore = vm::loadMore)
+        LazyColumn(state = listState) {
             items(list, key = { it.id }) { t -> TransactionRow(t, currency, Modifier.animateItem()) { editing = t } }
             item { DzNavClearance() }
         }

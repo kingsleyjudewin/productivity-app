@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -177,18 +179,28 @@ fun DzProgressRing(progress: Float, size: Dp, modifier: Modifier = Modifier, con
     }
 }
 
-/** iOS-style segmented control; the white thumb glides between segments with a non-bouncing spring. */
+/**
+ * iOS-style segmented control; the white thumb glides between segments with a non-bouncing spring.
+ *
+ * No BoxWithConstraints: that subcomposes, which is costly when one control sits in every task card. The thumb is
+ * sized and placed in the layout phase, and the animated position is only read there, so a selection change
+ * re-lays-out a single node instead of recomposing the control every frame.
+ */
 @Composable
 fun DzSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(DzRadius.row).background(Dz.Fill).padding(3.dp)) {
-        val segW = maxWidth / options.size
-        val segPx = with(density) { segW.toPx() }
-        val x by animateFloatAsState(selectedIndex * segPx, DzMotion.move(), label = "thumb")
+    val n = options.size
+    val pos by animateFloatAsState(selectedIndex.toFloat(), DzMotion.move(), label = "thumb")
+    val thumbShape = remember { RoundedCornerShape(13.dp) }
+    Box(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(DzRadius.row).background(Dz.Fill).padding(3.dp)) {
         Box(
-            Modifier.width(segW).height(38.dp).graphicsLayer { translationX = x }
-                .shadow(2.dp, RoundedCornerShape(13.dp), ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.14f))
-                .clip(RoundedCornerShape(13.dp)).background(Dz.White),
+            Modifier
+                .layout { measurable, c ->
+                    val segW = c.maxWidth / n
+                    val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(segW, 38.dp.roundToPx()))
+                    layout(c.maxWidth, p.height) { p.place((pos * segW).roundToInt(), 0) }
+                }
+                .shadow(2.dp, thumbShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.14f))
+                .clip(thumbShape).background(Dz.White),
         )
         Row(Modifier.height(38.dp)) {
             options.forEachIndexed { i, label ->

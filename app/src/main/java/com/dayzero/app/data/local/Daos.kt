@@ -20,12 +20,30 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY deadline ASC") fun observeAll(): Flow<List<TaskEntity>>
     @Query("SELECT * FROM tasks WHERE status != 'DONE'") suspend fun getActive(): List<TaskEntity>
 
-    /** Tasks due in the window, plus anything older that is still unfinished (i.e. overdue). */
+    /**
+     * Tasks due in the window, plus anything older that is still unfinished (i.e. overdue).
+     * Written as two disjoint index-friendly branches (deadline range / unfinished-and-earlier) instead of one OR,
+     * which SQLite can only answer by walking the whole deadline index. Order matches the former query exactly
+     * (deadline, then rowid) so display order cannot change.
+     */
     @Query(
-        "SELECT * FROM tasks WHERE (deadline >= :start AND deadline < :end) " +
-            "OR (status != 'DONE' AND deadline < :start) ORDER BY deadline ASC",
+        "SELECT * FROM tasks WHERE deadline >= :start AND deadline < :end " +
+            "UNION ALL SELECT * FROM tasks WHERE status IN ('NOT_STARTED','IN_PROGRESS') AND deadline < :start " +
+            "ORDER BY deadline ASC, id ASC",
     )
     fun observeForDay(start: Long, end: Long): Flow<List<TaskEntity>>
+
+    /**
+     * Exactly what the Tasks board needs: every unfinished task, plus tasks finished inside [from, to)
+     * (same "completedAt, else deadline" rule the board applies). Older finished tasks stay in the database
+     * and in History but are no longer loaded into memory on every change.
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE status IN ('NOT_STARTED','IN_PROGRESS') " +
+            "OR (status = 'DONE' AND COALESCE(completedAt, deadline) >= :from AND COALESCE(completedAt, deadline) < :to) " +
+            "ORDER BY deadline ASC, id ASC",
+    )
+    fun observeBoard(from: Long, to: Long): Flow<List<TaskEntity>>
 }
 
 @Dao
@@ -36,6 +54,12 @@ interface TaskHistoryDao {
     @Insert suspend fun insert(entry: TaskHistoryEntity)
     @Query("SELECT * FROM task_history WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT 1000")
     fun observeBetween(fromKey: String, toKey: String): Flow<List<TaskHistoryEntity>>
+    /** One page of a date range, newest first. The UI raises [limit] as the user scrolls. */
+    @Query("SELECT * FROM task_history WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    fun observePage(fromKey: String, toKey: String, limit: Int): Flow<List<TaskHistoryEntity>>
+    /** Whole table, newest first. For wide ranges a sequential scan with a top-N sort beats walking the dayKey index row by row. */
+    @Query("SELECT * FROM task_history ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    fun observeAllPage(limit: Int): Flow<List<TaskHistoryEntity>>
     @Query("SELECT * FROM task_history ORDER BY timestamp DESC, id DESC LIMIT 1000") fun observeAll(): Flow<List<TaskHistoryEntity>>
     @Query("SELECT * FROM task_history WHERE taskId = :taskId ORDER BY timestamp DESC, id DESC")
     fun observeForTask(taskId: Long): Flow<List<TaskHistoryEntity>>
@@ -104,6 +128,11 @@ interface TransactionDao {
     fun observeForDay(dayKey: String): Flow<List<TransactionEntity>>
     @Query("SELECT * FROM transactions WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT 1000")
     fun observeBetween(fromKey: String, toKey: String): Flow<List<TransactionEntity>>
+    /** One page of a date range, newest first. The UI raises [limit] as the user scrolls. */
+    @Query("SELECT * FROM transactions WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    fun observePage(fromKey: String, toKey: String, limit: Int): Flow<List<TransactionEntity>>
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    fun observeAllPage(limit: Int): Flow<List<TransactionEntity>>
     @Query("SELECT COALESCE(SUM(amountMinor), 0) FROM transactions WHERE dayKey = :dayKey AND type = 'EXPENSE'")
     suspend fun spentFor(dayKey: String): Long
     @Query("SELECT * FROM transactions WHERE dedupeKey = :key LIMIT 1") suspend fun findByDedupeKey(key: String): TransactionEntity?

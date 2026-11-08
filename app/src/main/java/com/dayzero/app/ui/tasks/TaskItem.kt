@@ -65,6 +65,9 @@ import com.dayzero.app.ui.theme.DzSpace
 import com.dayzero.app.ui.theme.dzCard
 import com.dayzero.app.ui.util.fmtSmart
 
+private val StatusLabels = listOf("To do", "Doing", "Done")
+private val StatusOrder = listOf(TaskStatus.NOT_STARTED, TaskStatus.IN_PROGRESS, TaskStatus.DONE)
+
 /**
  * Lightweight task card. Left: a round completion control (one tap to finish / undo). Right: title, meta, and a
  * priority mark. Overdue tasks get a black outline and an OVERDUE tag; done tasks recede. The three-way
@@ -101,9 +104,9 @@ fun TaskItem(task: TaskEntity, nowMs: Long, onStatus: (TaskStatus) -> Unit, onCl
         }
         Spacer(Modifier.height(DzSpace.m))
         DzSegmented(
-            listOf("To do", "Doing", "Done"),
+            StatusLabels,
             when (task.status) { TaskStatus.NOT_STARTED -> 0; TaskStatus.IN_PROGRESS -> 1; TaskStatus.DONE -> 2 },
-            { onStatus(listOf(TaskStatus.NOT_STARTED, TaskStatus.IN_PROGRESS, TaskStatus.DONE)[it]) },
+            { onStatus(StatusOrder[it]) },
         )
     }
 }

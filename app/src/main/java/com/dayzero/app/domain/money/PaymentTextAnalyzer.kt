@@ -71,17 +71,18 @@ object PaymentTextAnalyzer {
     private val MERCHANT_FROM = Regex(
         """\bfrom\s+(?:vpa\s+)?([A-Za-z0-9&'@_\-][A-Za-z0-9&'@_\-\. ]{1,38}?)(?=\s+(?:on|via|using|to|with|ref|upi|for|successfully|is|was)\b|[,|(]|\.(?:\s|$)|$)""", OPT,
     )
+    private val WS = Regex("""\s+""")
     private val GENERIC_NAMES = setOf("your account", "account", "a/c", "bank", "wallet", "you", "your", "your bank account", "upi")
 
     fun analyze(raw: String, profile: AnalyzerProfile = AnalyzerProfile()): ParseOutcome {
-        val text = raw.replace('\n', ' ').replace(Regex("""\s+"""), " ").trim()
+        val text = raw.replace('\n', ' ').replace(WS, " ").trim()
         if (text.isEmpty()) return ParseOutcome.NotPayment
 
         if (OTP_CODE.containsMatchIn(text)) return ParseOutcome.NotPayment          // 1
         if (NOT_A_PAYMENT.containsMatchIn(text)) return ParseOutcome.NotPayment      // 2
 
         // 3. Remove noise that contains money-looking numbers that are not the payment.
-        val cleaned = text.replace(PROMO_PHRASE, " ").replace(BALANCE, " ").replace(Regex("""\s+"""), " ").trim()
+        val cleaned = text.replace(PROMO_PHRASE, " ").replace(BALANCE, " ").replace(WS, " ").trim()
 
         val amounts = CURRENCY_AMOUNT.findAll(cleaned).mapNotNull { toMinor(it.groupValues[1]) }.toSet()
         if (amounts.isEmpty()) return ParseOutcome.NotPayment
@@ -136,7 +137,7 @@ object PaymentTextAnalyzer {
     private fun clean(raw: String?): String? {
         var m = raw?.trim()?.trimEnd('.', ',', '-') ?: return null
         if (m.contains('@')) m = m.substringBefore('@')           // UPI handle -> readable part
-        m = m.trim().replace(Regex("""\s+"""), " ")
+        m = m.trim().replace(WS, " ")
         if (m.length < 2 || m.lowercase() in GENERIC_NAMES || m.all { it.isDigit() }) return null
         return m.take(40)
     }
