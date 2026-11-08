@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         UserSettingsEntity::class,
         NotificationSeenEntity::class,
     ],
-    version = 4,
+    version = DayZeroDatabase.VERSION,
     exportSchema = true,
 )
 abstract class DayZeroDatabase : RoomDatabase() {
@@ -31,6 +31,7 @@ abstract class DayZeroDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "dayzero.db"
+        const val VERSION = 4
         /** Add Migration objects here as the schema evolves; destructive fallback is never used. */
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

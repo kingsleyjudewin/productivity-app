@@ -27,6 +27,7 @@ class ReminderEngine @Inject constructor(
     private val scheduler: ReminderScheduler,
     private val notifier: TaskNotifier,
     private val clock: Clock,
+    private val health: com.dayzero.app.domain.health.HealthStore = com.dayzero.app.domain.health.NoopHealthStore,
 ) {
     suspend fun onCheckInDue(taskId: Long) {
         val now = clock.now()
@@ -70,6 +71,7 @@ class ReminderEngine @Inject constructor(
             onOverdueDue(task.id)
             dao.get(task.id)?.let { if (it.status != TaskStatus.DONE) scheduler.schedule(it) }
         }
+        health.mark(com.dayzero.app.domain.health.HealthKind.REMINDER_SYNC, clock.now())
     }
 
     private suspend fun repairIfUnplanned(t: TaskEntity, now: Long, s: com.dayzero.app.data.local.UserSettingsEntity) {

@@ -42,7 +42,7 @@ import com.dayzero.app.ui.theme.DzPill
 private val currencies = listOf("INR", "USD", "EUR", "GBP")
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel(), system: SystemViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val settings = s ?: return
 
@@ -117,6 +117,10 @@ fun SettingsScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) 
             vm.update { it.copy(interventionCooldownMin = m) }
         }
         Spacer(Modifier.height(32.dp))
+        DeviceHealthSection(system)
+        Spacer(Modifier.height(32.dp))
+        BackupSection(system)
+        Spacer(Modifier.height(40.dp))
     }
 }
 

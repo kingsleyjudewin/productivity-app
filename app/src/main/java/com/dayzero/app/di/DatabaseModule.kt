@@ -16,6 +16,7 @@ object DatabaseModule {
     @Provides @Singleton
     fun database(@ApplicationContext ctx: Context): DayZeroDatabase =
         Room.databaseBuilder(ctx, DayZeroDatabase::class.java, DayZeroDatabase.NAME)
+            .openHelperFactory(com.dayzero.app.data.local.QuarantineOpenHelperFactory(com.dayzero.app.health.SharedPrefsHealthStore(ctx)))
             .addMigrations(*DayZeroDatabase.MIGRATIONS)
             .build()
 

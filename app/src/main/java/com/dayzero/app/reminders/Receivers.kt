@@ -51,24 +51,32 @@ class TaskActionReceiver : BroadcastReceiver() {
     }
 }
 
-/** Restores reminders after reboot, app update, or a clock/timezone change. */
+/**
+ * After reboot, app update or clock/timezone change: re-arm everything from the database.
+ * WorkManager's periodic jobs are persisted by the library, but are re-registered here too (KEEP
+ * policy, so never duplicated), and RecoveryCoordinator does the idempotent reconciliation.
+ */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED -> {
-                ReminderWork.syncNow(context)
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        dagger.hilt.android.EntryPointAccessors
-                            .fromApplication(context.applicationContext, com.dayzero.app.monitor.MonitorEntryPoint::class.java)
-                            .controller().sync()
-                    } finally { pending.finish() }
-                }
-            }
+        if (intent.action !in HANDLED) return
+        val app = context.applicationContext
+        ReminderWork.schedulePeriodic(app)
+        com.dayzero.app.monitor.UsageWork.schedulePeriodic(app)
+        ReminderWork.syncNow(app)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                dagger.hilt.android.EntryPointAccessors
+                    .fromApplication(app, com.dayzero.app.monitor.MonitorEntryPoint::class.java)
+                    .recovery().recover()
+            } finally { pending.finish() }
         }
+    }
+
+    companion object {
+        val HANDLED = setOf(
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+        )
     }
 }

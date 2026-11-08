@@ -53,14 +53,14 @@ class UsageCheckReceiver : BroadcastReceiver() {
 interface MonitorEntryPoint {
     fun screenEngine(): ScreenTimeEngine
     fun controller(): MonitorController
+    fun recovery(): com.dayzero.app.data.repo.RecoveryCoordinator
 }
 
 /** Every 15 min: reconcile with Android's usage stats and try to keep the service alive. */
 class UsageSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val ep = EntryPointAccessors.fromApplication(applicationContext, MonitorEntryPoint::class.java)
-        ep.screenEngine().refresh()
-        ep.controller().sync()
+        ep.recovery().recover()   // reminders, usage, service, budget, listener rebind, pruning
         return Result.success()
     }
 }

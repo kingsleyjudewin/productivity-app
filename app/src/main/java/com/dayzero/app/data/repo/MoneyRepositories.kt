@@ -245,6 +245,7 @@ class PaymentIngestor @Inject constructor(
     private val seen: NotificationSeenDao,
     private val repo: TransactionRepository,
     private val clock: Clock,
+    private val health: com.dayzero.app.domain.health.HealthStore = com.dayzero.app.domain.health.NoopHealthStore,
 ) {
     var registry = ParserRegistry()
     private val mutex = Mutex()
@@ -254,11 +255,12 @@ class PaymentIngestor @Inject constructor(
         val fp = fingerprint(n)
         val now = clock.now()
         if (seen.insert(NotificationSeenEntity(fp, now)) == -1L) return IngestResult.Duplicate
-        if (now % 20 == 0L) seen.prune(now - RETENTION_MS)
         try {
             when (val o = registry.parse(n)) {
                 ParseOutcome.NotPayment -> IngestResult.Ignored
-                is ParseOutcome.Parsed -> repo.ingest(o.payment, n.pkg, n.postTime)
+                is ParseOutcome.Parsed -> repo.ingest(o.payment, n.pkg, n.postTime).also {
+                    if (it is IngestResult.Inserted || it is IngestResult.Updated) health.mark(com.dayzero.app.domain.health.HealthKind.PAYMENT_DETECTED, now)
+                }
             }
         } catch (e: Exception) {
             seen.delete(fp) // let a later delivery retry

@@ -53,7 +53,10 @@ object Channels {
         )
         nm.createNotificationChannel(
             NotificationChannel(BUDGET, "Budget alerts", NotificationManager.IMPORTANCE_HIGH)
-                .apply { description = "Tells you once when today's spending crosses your daily limit." },
+                .apply {
+                    description = "Tells you once when today's spending crosses your daily limit."
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE // amounts stay hidden on the lock screen
+                },
         )
     }
 }

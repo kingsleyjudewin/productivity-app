@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TaskDao {
+    @Query("SELECT * FROM tasks ORDER BY id") suspend fun getAll(): List<TaskEntity>
+    @Insert suspend fun insertAll(list: List<TaskEntity>)
+    @Query("DELETE FROM tasks") suspend fun clear()
     @Insert suspend fun insert(task: TaskEntity): Long
     @Update suspend fun update(task: TaskEntity)
     @Query("DELETE FROM tasks WHERE id = :id") suspend fun delete(id: Long)
@@ -27,16 +30,23 @@ interface TaskDao {
 
 @Dao
 interface TaskHistoryDao {
+    @Query("SELECT * FROM task_history ORDER BY id") suspend fun getAll(): List<TaskHistoryEntity>
+    @Insert suspend fun insertAll(list: List<TaskHistoryEntity>)
+    @Query("DELETE FROM task_history") suspend fun clear()
     @Insert suspend fun insert(entry: TaskHistoryEntity)
-    @Query("SELECT * FROM task_history WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC")
+    @Query("SELECT * FROM task_history WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT 1000")
     fun observeBetween(fromKey: String, toKey: String): Flow<List<TaskHistoryEntity>>
-    @Query("SELECT * FROM task_history ORDER BY timestamp DESC, id DESC") fun observeAll(): Flow<List<TaskHistoryEntity>>
+    @Query("SELECT * FROM task_history ORDER BY timestamp DESC, id DESC LIMIT 1000") fun observeAll(): Flow<List<TaskHistoryEntity>>
     @Query("SELECT * FROM task_history WHERE taskId = :taskId ORDER BY timestamp DESC, id DESC")
     fun observeForTask(taskId: Long): Flow<List<TaskHistoryEntity>>
 }
 
 @Dao
 interface AppUsageDao {
+    @Query("SELECT * FROM app_usage ORDER BY id") suspend fun getAll(): List<AppUsageEntity>
+    @Insert suspend fun insertAll(list: List<AppUsageEntity>)
+    @Query("DELETE FROM app_usage") suspend fun clear()
+    @Query("DELETE FROM app_usage WHERE dayKey < :dayKey") suspend fun pruneBefore(dayKey: String)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(usage: AppUsageEntity)
     @Query("SELECT * FROM app_usage WHERE packageName = :pkg AND dayKey = :dayKey")
     suspend fun get(pkg: String, dayKey: String): AppUsageEntity?
@@ -52,6 +62,9 @@ interface AppUsageDao {
 
 @Dao
 interface UsageLimitDao {
+    @Query("SELECT * FROM usage_limits ORDER BY packageName") suspend fun getAll(): List<UsageLimitEntity>
+    @Insert suspend fun insertAll(list: List<UsageLimitEntity>)
+    @Query("DELETE FROM usage_limits") suspend fun clear()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(limit: UsageLimitEntity)
     @Delete suspend fun delete(limit: UsageLimitEntity)
     @Query("DELETE FROM usage_limits WHERE packageName = :pkg") suspend fun deleteByPackage(pkg: String)
@@ -62,6 +75,9 @@ interface UsageLimitDao {
 
 @Dao
 interface BudgetDao {
+    @Query("SELECT * FROM budgets ORDER BY dayKey") suspend fun getAll(): List<BudgetEntity>
+    @Insert suspend fun insertAll(list: List<BudgetEntity>)
+    @Query("DELETE FROM budgets") suspend fun clear()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(budget: BudgetEntity)
     @Query("SELECT * FROM budgets WHERE dayKey = :dayKey") fun observe(dayKey: String): Flow<BudgetEntity?>
     @Query("SELECT * FROM budgets WHERE dayKey = :dayKey") suspend fun get(dayKey: String): BudgetEntity?
@@ -76,6 +92,9 @@ interface BudgetDao {
 
 @Dao
 interface TransactionDao {
+    @Query("SELECT * FROM transactions ORDER BY id") suspend fun getAll(): List<TransactionEntity>
+    @Insert suspend fun insertAll(list: List<TransactionEntity>)
+    @Query("DELETE FROM transactions") suspend fun clear()
     /** Returns -1 when the unique dedupeKey already exists (duplicate notification). */
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(t: TransactionEntity): Long
     @Update suspend fun update(t: TransactionEntity)
@@ -83,7 +102,7 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id") suspend fun get(id: Long): TransactionEntity?
     @Query("SELECT * FROM transactions WHERE dayKey = :dayKey ORDER BY timestamp DESC, id DESC")
     fun observeForDay(dayKey: String): Flow<List<TransactionEntity>>
-    @Query("SELECT * FROM transactions WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC")
+    @Query("SELECT * FROM transactions WHERE dayKey BETWEEN :fromKey AND :toKey ORDER BY timestamp DESC, id DESC LIMIT 1000")
     fun observeBetween(fromKey: String, toKey: String): Flow<List<TransactionEntity>>
     @Query("SELECT COALESCE(SUM(amountMinor), 0) FROM transactions WHERE dayKey = :dayKey AND type = 'EXPENSE'")
     suspend fun spentFor(dayKey: String): Long
@@ -110,6 +129,9 @@ interface NotificationSeenDao {
 
 @Dao
 interface NotificationRuleDao {
+    @Query("SELECT * FROM notification_rules ORDER BY packageName") suspend fun getAll(): List<NotificationRuleEntity>
+    @Insert suspend fun insertAll(list: List<NotificationRuleEntity>)
+    @Query("DELETE FROM notification_rules") suspend fun clear()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(rule: NotificationRuleEntity)
     @Delete suspend fun delete(rule: NotificationRuleEntity)
     @Query("SELECT * FROM notification_rules ORDER BY appLabel COLLATE NOCASE")
@@ -120,6 +142,7 @@ interface NotificationRuleDao {
 
 @Dao
 interface SettingsDao {
+    @Query("DELETE FROM user_settings") suspend fun clear()
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(settings: UserSettingsEntity)
     @Query("SELECT * FROM user_settings WHERE id = 1") fun observe(): Flow<UserSettingsEntity?>
     @Query("SELECT * FROM user_settings WHERE id = 1") suspend fun get(): UserSettingsEntity?

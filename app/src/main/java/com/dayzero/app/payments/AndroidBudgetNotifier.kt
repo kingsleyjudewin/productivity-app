@@ -38,6 +38,15 @@ class AndroidBudgetNotifier @Inject constructor(@ApplicationContext private val 
                 .setSmallIcon(R.drawable.ic_stat_dayzero)
                 .setContentTitle(AlertText.TITLE)
                 .setContentText(AlertText.body(overMinor, currency))
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(ctx, Channels.BUDGET)
+                        .setSmallIcon(R.drawable.ic_stat_dayzero)
+                        .setContentTitle(AlertText.TITLE)
+                        .setContentText("Unlock to see details.")
+                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build(),
+                )
+                .setOnlyAlertOnce(true)
                 .setAutoCancel(true).setContentIntent(open)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_STATUS)
                 .build(),

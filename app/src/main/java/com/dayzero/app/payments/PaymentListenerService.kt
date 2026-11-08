@@ -22,7 +22,15 @@ import javax.inject.Inject
 class PaymentListenerService : NotificationListenerService() {
     @Inject lateinit var ingestor: PaymentIngestor
     @Inject lateinit var selection: PaymentSelectionCache
+    @Inject lateinit var health: com.dayzero.app.domain.health.HealthStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onListenerConnected() {
+        connected = true
+        health.mark(com.dayzero.app.domain.health.HealthKind.LISTENER_CONNECTED, System.currentTimeMillis())
+    }
+
+    override fun onListenerDisconnected() { connected = false }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
@@ -34,11 +42,15 @@ class PaymentListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        connected = false
         scope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        /** True only between onListenerConnected and onListenerDisconnected: Android really has us bound. */
+        @Volatile var connected = false
+
         fun toModel(sbn: StatusBarNotification): PaymentNotification {
             val e = sbn.notification.extras
             return PaymentNotification(

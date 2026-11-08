@@ -53,6 +53,7 @@ class ScreenTimeEngine @Inject constructor(
     private val notifier: InterventionNotifier,
     private val scheduler: UsageCheckScheduler,
     private val clock: Clock,
+    private val health: com.dayzero.app.domain.health.HealthStore = com.dayzero.app.domain.health.NoopHealthStore,
 ) {
     /** Replaceable in tests for deterministic messages. */
     var random: Random = Random.Default
@@ -76,6 +77,7 @@ class ScreenTimeEngine @Inject constructor(
         notifier.clearPermissionRevoked()
 
         val now = clock.now()
+        health.mark(com.dayzero.app.domain.health.HealthKind.MONITOR_OK, now)
         val key = DayKeys.keyFor(now, s.resetMinuteOfDay)
         if (agg == null || aggKey != key || aggReset != s.resetMinuteOfDay) {
             // Day rolled over while we were alive: settle the finished day's totals first, so the

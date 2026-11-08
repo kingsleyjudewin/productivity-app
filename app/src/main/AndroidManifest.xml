@@ -64,7 +64,8 @@
 
         <receiver android:name=".reminders.AlarmReceiver" android:exported="false" />
         <receiver android:name=".reminders.TaskActionReceiver" android:exported="false" />
-        <receiver android:name=".reminders.BootReceiver" android:exported="true">
+        <!-- Not exported: system broadcasts (boot, package replaced, time change) are still delivered, and no other app can poke it. -->
+        <receiver android:name=".reminders.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

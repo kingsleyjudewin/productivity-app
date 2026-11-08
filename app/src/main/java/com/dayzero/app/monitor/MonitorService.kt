@@ -28,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.dayzero.app.domain.SingleFlight
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,14 +42,15 @@ import javax.inject.Singleton
 @AndroidEntryPoint
 class MonitorService : Service() {
     @Inject lateinit var engine: ScreenTimeEngine
+    @Inject lateinit var settings: SettingsRepository
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var loop: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+    private val flight = com.dayzero.app.domain.SingleFlight(scope)
     private var lastText = ""
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> { loop?.cancel(); scope.launch { engine.refresh() } } // final flush
+                Intent.ACTION_SCREEN_OFF -> { flight.cancel(); scope.launch { engine.refresh() } } // final flush
                 Intent.ACTION_SCREEN_ON -> startLoop()
             }
         }
@@ -75,11 +77,11 @@ class MonitorService : Service() {
     }
 
     private fun startLoop() {
-        loop?.cancel()
-        loop = scope.launch {
+        flight.restart {   // replaces any previous loop: two loops can never run at once
             while (isActive) {
+                if (!settings.current().monitoringEnabled) { stopSelf(); return@restart }
                 val r = engine.refresh()
-                if (!r.permissionGranted) { stopSelf(); return@launch } // engine already posted the warning
+                if (!r.permissionGranted) { stopSelf(); return@restart } // engine already posted the warning
                 val text = "Screen time today: ${UsageFormat.minutes(r.totalScreenMs)}"
                 if (text != lastText) {
                     lastText = text
@@ -104,7 +106,7 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         running = false
-        loop?.cancel(); scope.cancel()
+        flight.cancel(); scope.cancel()
         runCatching { unregisterReceiver(screenReceiver) }
         super.onDestroy()
     }
@@ -119,14 +121,15 @@ class MonitorService : Service() {
 class MonitorController @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: Context,
     private val settings: SettingsRepository,
-) {
+) : com.dayzero.app.data.repo.MonitorControl {
     /** Starts or stops the service to match the user's preference and the permission state. */
-    suspend fun sync() {
+    override suspend fun sync() {
         val s = settings.current()
         if (s.monitoringEnabled && UsageAccess.isGranted(ctx)) start() else stop()
     }
 
     fun start() {
+        if (MonitorService.running) return // already alive: do not re-enter it
         try {
             ContextCompat.startForegroundService(ctx, Intent(ctx, MonitorService::class.java))
         } catch (_: IllegalStateException) {
