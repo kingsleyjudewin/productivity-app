@@ -11,3 +11,9 @@
 *.keystore
 keystore.properties
 .DS_Store
+*.p12
+*.pfx
+keystore/
+signing.properties
+local.properties
+/.kotlin/

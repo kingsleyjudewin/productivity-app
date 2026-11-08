@@ -18,8 +18,22 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing: credentials come from environment variables or untracked ~/.gradle/gradle.properties; never from source.
+    //   DAYZERO_KEYSTORE (path), DAYZERO_KEYSTORE_PASSWORD, DAYZERO_KEY_ALIAS, DAYZERO_KEY_PASSWORD
+    // If DAYZERO_KEYSTORE is not set the release APK stays unsigned (and is not a production artifact).
+    fun cred(name: String): String? = System.getenv(name) ?: providers.gradleProperty(name).orNull
+    val releaseKeystore = cred("DAYZERO_KEYSTORE")?.takeIf { file(it).exists() }
+    if (releaseKeystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = cred("DAYZERO_KEYSTORE_PASSWORD")
+            keyAlias = cred("DAYZERO_KEY_ALIAS")
+            keyPassword = cred("DAYZERO_KEY_PASSWORD") ?: cred("DAYZERO_KEYSTORE_PASSWORD")
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
